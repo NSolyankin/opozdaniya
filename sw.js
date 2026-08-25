@@ -1,6 +1,6 @@
 /* Service worker: приложение работает без интернета.
    При выпуске новой версии поменяйте номер в CACHE - старый кэш будет удален. */
-var CACHE = "opozdaniya-v2";
+var CACHE = "opozdaniya-v3";
 
 var SHELL = [
   "./",

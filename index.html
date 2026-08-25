@@ -135,6 +135,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px soli
   padding:4px 8px; border-radius:5px; background:var(--accent-soft); color:var(--accent); white-space:nowrap;
 }
 .pill.late{background:var(--late-soft); color:var(--late)}
+.pill.noshow{background:var(--soft); color:var(--muted)}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--line);flex:none}
 .dot.ok{background:var(--accent)}
 
@@ -207,7 +208,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px soli
 <script>
 "use strict";
 
-var APP_VERSION = "1.1";
+var APP_VERSION = "1.2";
 var INSTALL_PROMPT = null;
 
 /* ============================ ХРАНИЛИЩЕ ============================ */
@@ -248,9 +249,9 @@ var MEETING_FORM = [
 
   {sec:"Заполняется сразу после окончания встречи"},
   {note:"Применение технологии - отметить по каждому элементу."},
-  {k:"e1", t:"Начали ровно в назначенное время", type:"opts", wide:true, o:["да","нет","неприменимо (индивидуальная встреча)"]},
-  {k:"e2", t:"Пропущенное опоздавшему не пересказывали", type:"opts", wide:true, o:["да","нет","неприменимо (индивидуальная встреча)"]},
-  {k:"e3", t:"Встретили без осуждения", type:"opts", o:YN},
+  {k:"e1", t:"Начали ровно в назначенное время", type:"opts", wide:true, o:["да","нет","неприменимо (индивидуальная встреча)","неприменимо (опоздавших не было)"]},
+  {k:"e2", t:"Пропущенное опоздавшему не пересказывали", type:"opts", wide:true, o:["да","нет","неприменимо (индивидуальная встреча)","неприменимо (опоздавших не было)"]},
+  {k:"e3", t:"Встретили без осуждения", type:"opts", wide:true, o:["да","нет","неприменимо (опоздавших не было)"]},
   {k:"e4", t:"Премия пунктуальным", type:"opts", wide:true, o:["применена","не применена (хотя была возможна)","не применена (перестановка повредила бы содержанию)","невозможна по характеру встречи"]},
   {k:"e5", t:"Точное время окончания встречи", type:"opts", wide:true, o:["соблюдено","не соблюдено (хотя было возможно)","невозможно по характеру встречи"]},
   {k:"eWhy", t:"Если элементы были невозможны, то почему", type:"area"},
@@ -317,6 +318,22 @@ var OK_FORM = [
   {k:"notes", t:"Дополнения", type:"area"}
 ];
 
+var NOSHOW_FORM = [
+  {note:"Короткая карточка на участника, который договорился и не пришел вовсе."},
+  {k:"who",  t:"Кто не пришел", type:"opts", o:["я","респондент"]},
+  {k:"name", t:"Игровое имя (или ФИО) участника встречи", type:"text"},
+  {k:"rel",  t:"Отношения, связывающие встречающихся", type:"opts", o:REL_OK},
+  {k:"imp",  t:"Для кого более важен результат встречи", type:"opts", o:["мне","респонденту","одинаково"]},
+  {k:"know", t:"Известно или нет респонденту о проводимом исследовании заранее", type:"opts", o:YN},
+  {sec:"Служебное"},
+  {k:"when",  t:"Когда заполнена карточка", type:"opts", wide:true, o:["в ожидании начала встречи","после встречи","позже по памяти"]},
+  {k:"notes", t:"Дополнения", type:"area"}
+];
+
+function formFor(type){ return type==="late" ? LATE_FORM : (type==="noshow" ? NOSHOW_FORM : OK_FORM); }
+function typeLabel(type){ return type==="late" ? "опоздал" : (type==="noshow" ? "не пришел" : "вовремя"); }
+function typeHeading(type){ return type==="late" ? "(опоздавшего)" : (type==="noshow" ? "(не пришедшего)" : "(пришедшего вовремя)"); }
+
 /* ============================ НАВИГАЦИЯ ============================ */
 var view = {name:"home"};
 var stack = [];
@@ -376,12 +393,13 @@ function meetingLabel(mt){
   return meetingNumber(mt);
 }
 function meetingSub(mt){
-  var b=[], late=0, ok=0;
+  var b=[], late=0, ok=0, no=0;
   if(mt.data.title && mt.data.num) b.push("N " + mt.data.num);
   if(mt.data.date) b.push(ruDate(mt.data.date));
   if(mt.data.time) b.push(mt.data.time);
-  mt.cards.forEach(function(c){ if(c.type==="late") late++; else ok++; });
+  mt.cards.forEach(function(c){ if(c.type==="late") late++; else if(c.type==="noshow") no++; else ok++; });
   b.push("опоздали: "+late); b.push("вовремя: "+ok);
+  if(no) b.push("не пришли: "+no);
   return b.join(" · ");
 }
 function docHeader(mt){
@@ -473,16 +491,31 @@ function renderHome(app,title,foot,footin){
     });
     html += '</div>';
   }
+  html += '<div class="sect">Таблица Excel</div>'
+        + '<div class="row"><button class="btn ghost" id="xlsOut">Выгрузить таблицу</button>'
+        + '<button class="btn quiet" id="tplIn">Шаблон</button></div>'
+        + '<input type="file" id="tplFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden">'
+        + '<p class="hint" style="margin:9px 3px 0">'
+        + (tplLoaded()
+            ? 'Шаблон загружен. «Выгрузить таблицу» собирает файл со всеми встречами и участниками, формулы и итоги считаются сами.'
+            : 'Шаблон еще не загружен: кнопкой «Шаблон» один раз откройте файл шаблона таблицы, он сохранится в приложении.')
+        + '</p>';
+
   html += '<div class="sect">Данные</div>'
         + '<div class="row"><button class="btn quiet" id="bkOut">Резервная копия</button>'
         + '<button class="btn quiet" id="bkIn">Восстановить</button></div>'
         + '<input type="file" id="bkFile" accept=".json,application/json" class="hidden">'
         + '<p class="hint" style="margin:9px 3px 0">Записи хранятся в памяти браузера этого телефона. Раз в несколько дней сохраняйте резервную копию, иначе чистка данных браузера сотрет материал.</p>';
 
+  var standalone = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+  var isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
   if(INSTALL_PROMPT){
     html += '<div class="sect">Установка</div>'
           + '<button class="btn ghost" id="installBtn">Вынести на домашний экран</button>'
           + '<p class="hint" style="margin:9px 3px 0">Приложение откроется своей иконкой, без адресной строки, и будет работать без интернета.</p>';
+  } else if(isIOS && !standalone){
+    html += '<div class="sect">Установка</div>'
+          + '<p class="hint" style="margin:0 3px">Чтобы приложение жило на домашнем экране и работало без интернета: нажмите в Safari кнопку «Поделиться» (квадрат со стрелкой внизу), затем «На экран &laquo;Домой&raquo;».</p>';
   }
   html += '<p class="ver">версия ' + APP_VERSION + '</p>';
   app.innerHTML = html;
@@ -514,6 +547,21 @@ function renderHome(app,title,foot,footin){
         save(); render(); toast("Встреча удалена");
       });
     });
+  });
+  document.getElementById("xlsOut").addEventListener("click", exportXlsx);
+  var tplFile = document.getElementById("tplFile");
+  document.getElementById("tplIn").addEventListener("click", function(){ tplFile.click(); });
+  tplFile.addEventListener("change", function(){
+    var f = tplFile.files && tplFile.files[0]; if(!f) return;
+    var r = new FileReader();
+    r.onload = function(){
+      try{ readZip(r.result); }catch(e){ toast("Это не файл Excel: " + e.message); return; }
+      idbPut("template", r.result).then(function(){
+        try{ localStorage.setItem("tpl_loaded","1"); }catch(e){}
+        render(); toast("Шаблон сохранен в приложении");
+      }, function(){ toast("Сохранить шаблон не вышло"); });
+    };
+    r.readAsArrayBuffer(f);
   });
   document.getElementById("bkOut").addEventListener("click", function(){
     deliver(JSON.stringify(load(), null, 1), "issledovanie-backup-" + todayStr() + ".json", "application/json");
@@ -578,11 +626,12 @@ function renderMeeting(app,title,foot,footin){
     html += '<div class="stack">';
     mt.cards.forEach(function(c){
       var nm = c.data.name || (c.data.who==="я" ? "я" : "без имени");
-      var sub = c.type==="late"
-        ? ("опоздание" + (c.data.min ? " " + c.data.min + " мин" : "") + (c.data.rcat ? " · "+c.data.rcat : ""))
-        : ("вовремя" + (c.data.mcat ? " · "+c.data.mcat : ""));
+      var sub;
+      if(c.type==="late") sub = "опоздание" + (c.data.min ? " " + c.data.min + " мин" : "") + (c.data.rcat ? " · "+c.data.rcat : "");
+      else if(c.type==="noshow") sub = "не пришел" + (c.data.rel ? " · "+c.data.rel : "");
+      else sub = "вовремя" + (c.data.mcat ? " · "+c.data.mcat : "");
       html += '<div class="item" role="button" tabindex="0" data-cid="'+esc(c.id)+'">'
-            + '<span class="pill'+(c.type==="late"?" late":"")+'">'+(c.type==="late"?"опоздал":"вовремя")+'</span>'
+            + '<span class="pill'+(c.type==="late"?" late":(c.type==="noshow"?" noshow":""))+'">'+typeLabel(c.type)+'</span>'
             + '<span class="t"><b>'+esc(nm)+'</b><span>'+esc(sub)+'</span></span>'
             + '<button class="rowdel" data-delc="'+esc(c.id)+'" title="Удалить карточку" aria-label="Удалить карточку">&times;</button>'
             + '<span class="chev">&rsaquo;</span></div>';
@@ -591,7 +640,8 @@ function renderMeeting(app,title,foot,footin){
   }
   html += '<div class="row" style="margin-top:10px">'
        + '<button class="btn ghost" id="addLate">Опоздавший</button>'
-       + '<button class="btn ghost" id="addOk">Вовремя</button></div>'
+       + '<button class="btn ghost" id="addOk">Вовремя</button>'
+       + '<button class="btn ghost" id="addNo">Не пришел</button></div>'
        + '<div class="sect">Встреча целиком</div>'
        + '<button class="btn del" id="delM">Удалить встречу</button>';
   app.innerHTML = html;
@@ -630,6 +680,7 @@ function renderMeeting(app,title,foot,footin){
 
   document.getElementById("addLate").addEventListener("click", function(){ addCard(mt,"late"); });
   document.getElementById("addOk").addEventListener("click", function(){ addCard(mt,"ok"); });
+  document.getElementById("addNo").addEventListener("click", function(){ addCard(mt,"noshow"); });
   document.getElementById("delM").addEventListener("click", function(){
     var n = mt.cards.length;
     ask("Удалить «" + meetingLabel(mt) + "»?",
@@ -672,13 +723,12 @@ function renderCard(app,title,foot,footin){
   if(!mt) return replace({name:"home"});
   var c = cardById(mt, view.cid);
   if(!c) return goBack();
-  var isLate = c.type==="late";
-  title.innerHTML = 'Карточка участника<span class="sub">'+(isLate?"опоздавшего":"вовремя")+' · '+esc(meetingLabel(mt))+'</span>';
-  app.innerHTML = '<div class="card">' + renderForm(isLate?LATE_FORM:OK_FORM, c.data) + '</div>'
+  title.innerHTML = 'Карточка участника<span class="sub">'+typeLabel(c.type)+' · '+esc(meetingLabel(mt))+'</span>';
+  app.innerHTML = '<div class="card">' + renderForm(formFor(c.type), c.data) + '</div>'
     + '<button class="btn del" id="delC" style="margin-top:12px">Удалить эту карточку</button>';
   bindForm(app, c.data, function(){ renderCard(app,title,foot,footin); });
   document.getElementById("delC").addEventListener("click", function(){
-    var nm = c.data.name || (isLate ? "опоздавшего" : "пришедшего вовремя");
+    var nm = c.data.name || typeLabel(c.type);
     ask("Удалить карточку «" + nm + "»?", "Останется без изменений все остальное во встрече.", "Удалить", true)
       .then(function(yes){
         if(!yes) return;
@@ -782,15 +832,14 @@ function buildDocumentXml(mt){
     : formToXml(MEETING_FORM, mt.data);
 
   mt.cards.forEach(function(c){
-    var isLate = c.type==="late";
     body += P("Карточка участника",{bold:true,size:32,pageBreak:true,after:20});
-    body += P(isLate?"(опоздавшего)":"(пришедшего вовремя)",{size:24,after:60});
+    body += P(typeHeading(c.type),{size:24,after:60});
     var sub = [meetingNumber(mt)];
     if(mt.data.title) sub.push(mt.data.title);
     if(mt.data.date) sub.push(ruDate(mt.data.date));
     if(c.data.name) sub.push(c.data.name);
     body += P(sub.join("  ·  "),{size:20,color:"6B6B64",after:160});
-    body += formToXml(isLate?LATE_FORM:OK_FORM, c.data);
+    body += formToXml(formFor(c.type), c.data);
   });
 
   body += P("",{after:200});
@@ -839,6 +888,291 @@ function baseName(mt){
   return "Vstrecha-" + n + "-" + (mt.data.date || todayStr());
 }
 
+/* ============================ ШАБЛОН ТАБЛИЦЫ (IndexedDB) ============================ */
+function idbOpen(){
+  return new Promise(function(res, rej){
+    var rq = indexedDB.open("opozdaniya_db", 1);
+    rq.onupgradeneeded = function(){ rq.result.createObjectStore("kv"); };
+    rq.onsuccess = function(){ res(rq.result); };
+    rq.onerror = function(){ rej(rq.error); };
+  });
+}
+function idbPut(key, val){
+  return idbOpen().then(function(db){
+    return new Promise(function(res, rej){
+      var tx = db.transaction("kv","readwrite");
+      tx.objectStore("kv").put(val, key);
+      tx.oncomplete = function(){ res(); };
+      tx.onerror = function(){ rej(tx.error); };
+    });
+  });
+}
+function idbGet(key){
+  return idbOpen().then(function(db){
+    return new Promise(function(res, rej){
+      var tx = db.transaction("kv","readonly");
+      var rq = tx.objectStore("kv").get(key);
+      rq.onsuccess = function(){ res(rq.result || null); };
+      rq.onerror = function(){ rej(rq.error); };
+    });
+  });
+}
+function tplLoaded(){ try{ return localStorage.getItem("tpl_loaded")==="1"; }catch(e){ return false; } }
+
+/* ============================ ZIP: ЧТЕНИЕ И СЖАТИЕ ============================ */
+function inflateRaw(u8){
+  var ds = new DecompressionStream("deflate-raw");
+  return new Response(new Blob([u8]).stream().pipeThrough(ds)).arrayBuffer()
+    .then(function(b){ return new Uint8Array(b); });
+}
+function deflateRaw(u8){
+  var cs = new CompressionStream("deflate-raw");
+  return new Response(new Blob([u8]).stream().pipeThrough(cs)).arrayBuffer()
+    .then(function(b){ return new Uint8Array(b); });
+}
+function readZip(buf){
+  var u8 = new Uint8Array(buf), dv = new DataView(buf);
+  var eocd = -1;
+  for(var i = u8.length - 22; i >= Math.max(0, u8.length - 65558); i--){
+    if(dv.getUint32(i, true) === 0x06054b50){ eocd = i; break; }
+  }
+  if(eocd < 0) throw new Error("это не zip-файл");
+  var count = dv.getUint16(eocd + 10, true), cdOff = dv.getUint32(eocd + 16, true);
+  var entries = [], p = cdOff, td = new TextDecoder();
+  for(var n = 0; n < count; n++){
+    if(dv.getUint32(p, true) !== 0x02014b50) throw new Error("сломан каталог zip");
+    var method = dv.getUint16(p + 10, true);
+    var compSize = dv.getUint32(p + 20, true);
+    var nameLen = dv.getUint16(p + 28, true), extraLen = dv.getUint16(p + 30, true), cmtLen = dv.getUint16(p + 32, true);
+    var lfh = dv.getUint32(p + 42, true);
+    var name = td.decode(u8.subarray(p + 46, p + 46 + nameLen));
+    var lNameLen = dv.getUint16(lfh + 26, true), lExtraLen = dv.getUint16(lfh + 28, true);
+    var dataOff = lfh + 30 + lNameLen + lExtraLen;
+    entries.push({name:name, method:method, data:u8.subarray(dataOff, dataOff + compSize)});
+    p += 46 + nameLen + extraLen + cmtLen;
+  }
+  return entries;
+}
+function unpackEntry(e){
+  return e.method === 0 ? Promise.resolve(new Uint8Array(e.data)) : inflateRaw(e.data);
+}
+function zipDeflated(files){
+  // files: [{name, raw:Uint8Array}]
+  return Promise.all(files.map(function(f){ return deflateRaw(f.raw); })).then(function(comps){
+    function u16(v){ return [v & 0xFF, (v >>> 8) & 0xFF]; }
+    function u32(v){ return [v & 0xFF, (v >>> 8) & 0xFF, (v >>> 16) & 0xFF, (v >>> 24) & 0xFF]; }
+    var chunks = [], central = [], offset = 0;
+    files.forEach(function(f, i){
+      var nb = utf8(f.name), comp = comps[i], crc = crc32(f.raw);
+      var local = [].concat(u32(0x04034b50), u16(20), u16(0x0800), u16(8), u16(0), u16(0),
+        u32(crc), u32(comp.length), u32(f.raw.length), u16(nb.length), u16(0));
+      var la = new Uint8Array(local.length + nb.length + comp.length);
+      la.set(new Uint8Array(local), 0); la.set(nb, local.length); la.set(comp, local.length + nb.length);
+      chunks.push(la);
+      var cen = [].concat(u32(0x02014b50), u16(20), u16(20), u16(0x0800), u16(8), u16(0), u16(0),
+        u32(crc), u32(comp.length), u32(f.raw.length), u16(nb.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(offset));
+      var ca = new Uint8Array(cen.length + nb.length);
+      ca.set(new Uint8Array(cen), 0); ca.set(nb, cen.length);
+      central.push(ca);
+      offset += la.length;
+    });
+    var cenSize = central.reduce(function(a,b){ return a + b.length; }, 0);
+    var end = [].concat(u32(0x06054b50), u16(0), u16(0), u16(files.length), u16(files.length),
+      u32(cenSize), u32(offset), u16(0));
+    var all = chunks.concat(central, [new Uint8Array(end)]);
+    var total = all.reduce(function(a,b){ return a + b.length; }, 0);
+    var out = new Uint8Array(total), pos = 0;
+    all.forEach(function(a){ out.set(a, pos); pos += a.length; });
+    return out;
+  });
+}
+
+/* ============================ СБОРКА ТАБЛИЦЫ EXCEL ============================ */
+var XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+var MAP_APOL = {"обстоятельный рассказ, оправдывающий опоздание":"обстоятельный рассказ",
+                "краткое «извини, но...»":"краткое извини, но..."};
+var MAP_MCAT = {"данное слово (обязательность)":"данное слово, обязательность",
+                "привычка (режим)":"привычка, режим"};
+var STATUS_T = {late:"опоздал", ok:"вовремя", noshow:"не пришел"};
+
+function dateSerial(iso){
+  var p = String(iso).split("-");
+  if(p.length !== 3) return null;
+  return (Date.UTC(+p[0], +p[1]-1, +p[2]) - Date.UTC(1899, 11, 30)) / 86400000;
+}
+function timeFrac(hm){
+  var p = String(hm).split(":");
+  if(p.length < 2) return null;
+  return (+p[0]*60 + +p[1]) / 1440;
+}
+function xt(s){
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+function cellContent(v){
+  // v: {n:число} или {s:текст}
+  if(v.n != null) return {t:"", inner:"<v>"+v.n+"</v>"};
+  return {t:' t="inlineStr"', inner:'<is><t xml:space="preserve">'+xt(v.s)+"</t></is>"};
+}
+
+function patchSheetXml(xml, rowsData, startRow){
+  // rowsData: массив объектов {КОЛОНКА: {n|s}}; строка i пишется в startRow+i
+  var sdEnd = xml.lastIndexOf("</sheetData>");
+  if(sdEnd < 0) throw new Error("лист без sheetData");
+  // стили колонок берем из первой строки шаблона
+  var colStyle = {};
+  var r2m = xml.match(new RegExp('<row r="'+startRow+'"[^>]*>([\\s\\S]*?)</row>'));
+  if(r2m){
+    var cre = /<c r="([A-Z]+)\d+"(?:[^>]*?s="(\d+)")?[^>]*?\/>/g, cm;
+    while((cm = cre.exec(r2m[1]))) if(cm[2] != null) colStyle[cm[1]] = cm[2];
+  }
+  var appendRows = "";
+  rowsData.forEach(function(cells, i){
+    var rowN = startRow + i;
+    var rowRe = new RegExp('(<row r="'+rowN+'"[^>]*>)([\\s\\S]*?)(</row>)');
+    var m = xml.match(rowRe);
+    if(m){
+      var inner = m[2];
+      for(var col in cells){
+        var ref = col + rowN, c = cellContent(cells[col]);
+        var cellRe = new RegExp('<c r="'+ref+'"([^>]*?)/>');
+        if(cellRe.test(inner)){
+          inner = inner.replace(cellRe, function(_, attrs){
+            return '<c r="'+ref+'"'+attrs+c.t+'>'+c.inner+'</c>';
+          });
+        } else {
+          var st = colStyle[col] != null ? ' s="'+colStyle[col]+'"' : '';
+          inner += '<c r="'+ref+'"'+st+c.t+'>'+c.inner+'</c>';
+        }
+      }
+      xml = xml.replace(rowRe, function(_, open, _old, close){ return open + inner + close; });
+    } else {
+      var cellsXml = "";
+      Object.keys(cells).forEach(function(col){
+        var c = cellContent(cells[col]);
+        var st = colStyle[col] != null ? ' s="'+colStyle[col]+'"' : '';
+        cellsXml += '<c r="'+col+rowN+'"'+st+c.t+'>'+c.inner+'</c>';
+      });
+      appendRows += '<row r="'+rowN+'">'+cellsXml+'</row>';
+    }
+  });
+  if(appendRows){
+    sdEnd = xml.lastIndexOf("</sheetData>");
+    xml = xml.slice(0, sdEnd) + appendRows + xml.slice(sdEnd);
+  }
+  return xml;
+}
+
+function T(v){ return (v==null || v==="") ? null : {s:String(v)}; }
+function N(v){
+  if(v==null || v==="") return null;
+  var n = Number(String(v).replace(",", "."));
+  return isNaN(n) ? {s:String(v)} : {n:n};
+}
+function put(cells, col, v){ if(v) cells[col] = v; }
+
+function meetingRow(d){
+  var c = {};
+  put(c, "A", N(d.num));
+  var ds = d.date ? dateSerial(d.date) : null;
+  if(ds != null) c["B"] = {n:ds};
+  var tf = d.time ? timeFrac(d.time) : null;
+  if(tf != null) c["C"] = {n:tf};
+  put(c,"E",T(d.genre)); put(c,"F",T(d.char)); put(c,"G",T(d.way)); put(c,"H",T(d.init));
+  put(c,"I",T(d.period)); put(c,"J",T(d.endNamed));
+  put(c,"K",T(d.e1)); put(c,"L",T(d.e2)); put(c,"M",T(d.e3)); put(c,"N",T(d.e4)); put(c,"O",T(d.e5));
+  put(c,"P",T(d.eWhy)); put(c,"Q",T(d.techNoWhy));
+  put(c,"U",N(d.cntAll));
+  put(c,"AA",T(d.oth)); put(c,"AB",T(d.othWho)); put(c,"AC",T(d.othWhat)); put(c,"AD",T(d.othSense));
+  var notes = d.notes || "";
+  if(d.title) notes = "Название: " + d.title + (notes ? ". " + notes : "");
+  put(c,"AE",T(notes));
+  return c;
+}
+function participantRow(mt, card){
+  var d = card.data, c = {};
+  put(c,"A",N(mt.data.num)); put(c,"B",T(d.who)); put(c,"C",T(d.name));
+  c["D"] = {s:STATUS_T[card.type] || "вовремя"};
+  put(c,"P",T(d.rel)); put(c,"Q",T(d.imp)); put(c,"R",T(d.know));
+  put(c,"S",N(d.min)); put(c,"T",T(d.freq));
+  put(c,"U",T(d.warn)); put(c,"V",T(d.warnWhen)); put(c,"W",T(d.apol));
+  put(c,"X",T(MAP_APOL[d.apolForm] || d.apolForm));
+  put(c,"Y",T(d.reason)); put(c,"Z",T(d.rcat)); put(c,"AA",T(d.rdet)); put(c,"AB",T(d.inev));
+  put(c,"AC",T(d.prevent)); put(c,"AD",T(d.motive));
+  put(c,"AE",T(MAP_MCAT[d.mcat] || d.mcat));
+  put(c,"AF",T(d.when)); put(c,"AG",T(d.exp)); put(c,"AH",T(d.notes));
+  return c;
+}
+
+function buildXlsx(){
+  if(!window.DecompressionStream || !window.CompressionStream){
+    return Promise.reject(new Error("браузер не поддерживает сжатие, обновите его"));
+  }
+  return idbGet("template").then(function(buf){
+    if(!buf) throw new Error("сначала загрузите шаблон таблицы");
+    var entries = readZip(buf);
+    var byName = {};
+    entries.forEach(function(e){ byName[e.name] = e; });
+    var td = new TextDecoder();
+    return Promise.all([unpackEntry(byName["xl/workbook.xml"]), unpackEntry(byName["xl/_rels/workbook.xml.rels"])])
+      .then(function(parts){
+        var wbXml = td.decode(parts[0]), relsXml = td.decode(parts[1]);
+        var relmap = {};
+        relsXml.replace(/Id="([^"]+)"[^>]*Target="([^"]+)"/g, function(_, id, t){ relmap[id] = t; return _; });
+        var sheetFile = {};
+        wbXml.replace(/<sheet[^>]*name="([^"]+)"[^>]*r:id="([^"]+)"/g, function(_, nm, rid){
+          sheetFile[nm] = "xl/" + String(relmap[rid]).replace(/^\//, "");
+          return _;
+        });
+        var vsName = sheetFile["Встречи"], usName = sheetFile["Участники"];
+        if(!vsName || !usName) throw new Error("в шаблоне нет листов «Встречи» и «Участники»");
+
+        // встречи сортируем по номеру
+        var ms = load().meetings.slice().sort(function(a, b){
+          var an = parseFloat(a.data.num), bn = parseFloat(b.data.num);
+          if(!isNaN(an) && !isNaN(bn)) return an - bn;
+          if(!isNaN(an)) return -1;
+          if(!isNaN(bn)) return 1;
+          return 0;
+        });
+        var vRows = ms.map(function(mt){ return meetingRow(mt.data); });
+        var uRows = [];
+        ms.forEach(function(mt){
+          mt.cards.forEach(function(card){ uRows.push(participantRow(mt, card)); });
+        });
+
+        return Promise.all([unpackEntry(byName[vsName]), unpackEntry(byName[usName])]).then(function(sheets){
+          var vXml = patchSheetXml(td.decode(sheets[0]), vRows, 2);
+          var uXml = patchSheetXml(td.decode(sheets[1]), uRows, 2);
+          var patched = {};
+          patched[vsName] = utf8(vXml);
+          patched[usName] = utf8(uXml);
+          return Promise.all(entries.map(function(e){
+            if(patched[e.name]) return Promise.resolve({name:e.name, raw:patched[e.name]});
+            return unpackEntry(e).then(function(raw){ return {name:e.name, raw:raw}; });
+          }));
+        }).then(function(files){
+          return zipDeflated(files);
+        }).then(function(bytes){
+          return {bytes:bytes, meetings:ms.length, cards:uRows.length};
+        });
+      });
+  });
+}
+
+function exportXlsx(){
+  if(!tplLoaded()){
+    toast("Сначала загрузите шаблон таблицы кнопкой «Шаблон»");
+    return;
+  }
+  buildXlsx().then(function(res){
+    var name = "Issledovanie-opozdaniy-" + todayStr() + ".xlsx";
+    deliver(new Blob([res.bytes], {type:XLSX_MIME}), name, XLSX_MIME);
+    toast("Таблица собрана: встреч " + res.meetings + ", строк участников " + res.cards);
+  }).catch(function(e){
+    toast("Собрать таблицу не вышло: " + e.message);
+  });
+}
+
 /* ============================ ТЕКСТОВАЯ ВЕРСИЯ ============================ */
 function formToText(schema, data){
   var out = [];
@@ -858,11 +1192,10 @@ function meetingToText(mt){
   if(head.length) out.push(head.join(" · "));
   out = out.concat(filled(mt.data)===0 ? ["Карточка встречи не заполнена."] : formToText(MEETING_FORM, mt.data));
   mt.cards.forEach(function(c){
-    var isLate = c.type==="late";
     out.push(""); out.push("- - - - - - - - - -"); out.push("");
-    out.push("КАРТОЧКА УЧАСТНИКА " + (isLate?"(опоздавшего)":"(пришедшего вовремя)"));
+    out.push("КАРТОЧКА УЧАСТНИКА " + typeHeading(c.type));
     out.push(meetingNumber(mt) + (mt.data.title ? " · "+mt.data.title : "") + (c.data.name ? " · "+c.data.name : ""));
-    out = out.concat(formToText(isLate?LATE_FORM:OK_FORM, c.data));
+    out = out.concat(formToText(formFor(c.type), c.data));
   });
   return out.join("\n").replace(/\n{3,}/g,"\n\n");
 }

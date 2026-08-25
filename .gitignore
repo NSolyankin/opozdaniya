@@ -1,0 +1,6 @@
+# Данные исследования не попадают в публичный репозиторий
+*.xlsx
+*.xls
+*.docx
+*.json
+!manifest.webmanifest
