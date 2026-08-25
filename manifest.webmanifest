@@ -1,0 +1,19 @@
+{
+  "name": "Карточки опозданий",
+  "short_name": "Опоздания",
+  "description": "Полевые бланки исследования опозданий: карточка встречи, карточки участников, выгрузка в Word.",
+  "lang": "ru",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#e8eaef",
+  "theme_color": "#27467a",
+  "icons": [
+    { "src": "./icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "./icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
