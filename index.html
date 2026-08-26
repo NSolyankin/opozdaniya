@@ -82,6 +82,8 @@ main{padding:14px; max-width:760px; margin:0 auto; display:flex; flex-direction:
 }
 .field{margin-bottom:17px}
 .field:last-child{margin-bottom:2px}
+.field.miss{border-left:3px solid var(--late); padding-left:10px; margin-left:-13px; border-radius:2px}
+.field.miss label.q::after{content:" не заполнено"; color:var(--late); font-size:11.5px; font-weight:600; text-transform:uppercase; letter-spacing:.05em}
 label.q{display:block; font-size:14.5px; font-weight:600; margin-bottom:8px; text-wrap:balance}
 input[type=text],input[type=number],input[type=date],input[type=time],textarea{
   width:100%; font:inherit; color:var(--ink); background:var(--soft);
@@ -119,6 +121,9 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px soli
   background:var(--card); border:1px solid var(--line); border-radius:14px;
   padding:13px 14px; cursor:pointer; color:inherit;
 }
+.item.future{background:var(--accent-soft); border-color:var(--accent)}
+.warntag{color:var(--late); font-weight:600}
+.futuretag{color:var(--accent); font-weight:600}
 .item .t{flex:1; min-width:0}
 .rowdel{
   flex:none; border:1px solid var(--line); background:transparent; color:var(--muted);
@@ -208,7 +213,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px soli
 <script>
 "use strict";
 
-var APP_VERSION = "1.3";
+var APP_VERSION = "1.4";
 var INSTALL_PROMPT = null;
 
 /* ============================ ХРАНИЛИЩЕ ============================ */
@@ -235,33 +240,33 @@ var MEETING_FORM = [
   {sec:"Заполняется до начала встречи"},
   {k:"title", t:"Название встречи", type:"text", ph:"например, планерка с подрядчиком",
    hint:"Свободное, чтобы узнавать встречу в списке. В документ идет вместе с номером."},
-  {k:"num",   t:"Номер встречи по счету", type:"text", ph:"например, 14"},
-  {k:"date",  t:"Дата встречи", type:"date"},
-  {k:"time",  t:"Время начала встречи", type:"time"},
-  {k:"genre", t:"Жанр встречи", type:"opts", o:["индивидуальная","групповая"]},
-  {k:"char",  t:"Характер встречи", type:"opts", o:["личная","рабочая","учебная","иная"]},
-  {k:"way",   t:"Способ назначения", type:"opts", o:["устно лично","по телефону","в мессенджере","через посредника"]},
-  {k:"init",  t:"Инициатор встречи", type:"opts", o:["я","респондент","третье лицо"]},
-  {k:"period",t:"За какой период назначена", type:"opts", o:["в тот же день","за 1-2 дня","за 3-7 дней","более недели"]},
-  {k:"endNamed", t:"Названо ли при назначении время окончания", type:"opts", o:YN},
-  {k:"techPlan", t:"Планируется ли применение технологии", type:"opts", o:YN},
+  {k:"num", req:true,   t:"Номер встречи по счету", type:"text", ph:"например, 14"},
+  {k:"date", req:true,  t:"Дата встречи", type:"date"},
+  {k:"time", req:true,  t:"Время начала встречи", type:"time"},
+  {k:"genre", req:true, t:"Жанр встречи", type:"opts", o:["индивидуальная","групповая"]},
+  {k:"char", req:true,  t:"Характер встречи", type:"opts", o:["личная","рабочая","учебная","иная"]},
+  {k:"way", req:true,   t:"Способ назначения", type:"opts", o:["устно лично","по телефону","в мессенджере","через посредника"]},
+  {k:"init", req:true,  t:"Инициатор встречи", type:"opts", o:["я","респондент","третье лицо"]},
+  {k:"period", req:true,t:"За какой период назначена", type:"opts", o:["в тот же день","за 1-2 дня","за 3-7 дней","более недели"]},
+  {k:"endNamed", req:true, t:"Названо ли при назначении время окончания", type:"opts", o:YN},
+  {k:"techPlan", req:true, t:"Планируется ли применение технологии", type:"opts", o:YN},
   {k:"techNoWhy", t:"Если технология не применяется, то почему", type:"area", showIf:function(d){return d.techPlan==="нет";}},
 
   {sec:"Заполняется сразу после окончания встречи"},
   {note:"Применение технологии - отметить по каждому элементу."},
-  {k:"e1", t:"Начали ровно в назначенное время", type:"opts", wide:true, o:["да","нет","неприменимо (индивидуальная встреча)"],
+  {k:"e1", req:"after", t:"Начали ровно в назначенное время", type:"opts", wide:true, o:["да","нет","неприменимо (индивидуальная встреча)"],
    hint:"Если опоздавших не было, а встреча началась в срок - это «да», элемент применим всегда, кроме индивидуальных встреч."},
-  {k:"e2", t:"Пропущенное опоздавшему не пересказывали", type:"opts", wide:true, o:["да","нет","неприменимо (индивидуальная встреча)","неприменимо (опоздавших не было)"]},
-  {k:"e3", t:"Встретили без осуждения", type:"opts", wide:true, o:["да","нет","неприменимо (опоздавших не было)"]},
-  {k:"e4", t:"Премия пунктуальным", type:"opts", wide:true, o:["применена","не применена (хотя была возможна)","не применена (перестановка повредила бы содержанию)","невозможна по характеру встречи"]},
-  {k:"e5", t:"Точное время окончания встречи", type:"opts", wide:true, o:["соблюдено","не соблюдено (хотя было возможно)","невозможно по характеру встречи"]},
+  {k:"e2", req:"after", t:"Пропущенное опоздавшему не пересказывали", type:"opts", wide:true, o:["да","нет","неприменимо (индивидуальная встреча)","неприменимо (опоздавших не было)"]},
+  {k:"e3", req:"after", t:"Встретили без осуждения", type:"opts", wide:true, o:["да","нет","неприменимо (опоздавших не было)"]},
+  {k:"e4", req:"after", t:"Премия пунктуальным", type:"opts", wide:true, o:["применена","не применена (хотя была возможна)","не применена (перестановка повредила бы содержанию)","невозможна по характеру встречи"]},
+  {k:"e5", req:"after", t:"Точное время окончания встречи", type:"opts", wide:true, o:["соблюдено","не соблюдено (хотя было возможно)","невозможно по характеру встречи"]},
   {k:"eWhy", t:"Если элементы были невозможны, то почему", type:"area"},
-  {k:"cntAll",  t:"Участников всего", type:"num"},
+  {k:"cntAll", req:"after",  t:"Участников всего", type:"num"},
   {k:"cntLate", t:"Из них опоздали", type:"num"},
   {k:"cntNo",   t:"Из них не пришли", type:"num"},
 
   {sec:"Чужие технологии на этой встрече"},
-  {k:"oth",     t:"Применял ли кто-то из участников собственную технологию работы с опозданиями", type:"opts", o:["да","нет","неизвестно"]},
+  {k:"oth", req:"after",     t:"Применял ли кто-то из участников собственную технологию работы с опозданиями", type:"opts", o:["да","нет","неизвестно"]},
   {k:"othWho",  t:"Кто именно (игровое имя или ФИО, можно нескольких)", type:"text", showIf:function(d){return d.oth==="да";}},
   {k:"othWhat", t:"В чем смысл его технологии, своими словами", type:"area", showIf:function(d){return d.oth==="да";}},
   {k:"othSense",t:"Смысл чужой технологии", type:"opts", wide:true, o:["близка к моей","иная","неизвестно"],
@@ -274,62 +279,93 @@ var REL_OK   = ["рабочие","дружеские","партнерские","
 
 var LATE_FORM = [
   {note:"Заполняется после окончания встречи в присутствии респондента, а не в момент опоздания, чтобы расспрос не превратился в разбор опоздания и не разрушил элемент технологии «встречать без осуждения». Заполнять карточку до встречи нельзя."},
-  {k:"who",  t:"Кто опоздал", type:"opts", o:["я","респондент"]},
-  {k:"name", t:"Игровое имя (или ФИО) участника встречи", type:"text"},
-  {k:"min",  t:"Время опоздания, полных минут", type:"num"},
-  {k:"freq", t:"Частота опоздания", type:"opts", o:["впервые","повторно","постоянно"]},
-  {k:"rel",  t:"Отношения, связывающие встречающихся", type:"opts", o:REL_LATE},
-  {k:"imp",  t:"Для кого более важен результат встречи", type:"opts", o:["мне","респонденту","одинаково"]},
-  {k:"know", t:"Известно или нет респонденту о проводимом исследовании заранее", type:"opts", o:YN},
-  {k:"exp",  t:"Проводил ли респондент во время этой встречи собственный эксперимент по опозданиям", type:"opts", o:["да","нет","неизвестно"]},
+  {k:"who", req:true,  t:"Кто опоздал", type:"opts", o:["я","респондент"]},
+  {k:"name", req:true, t:"Игровое имя (или ФИО) участника встречи", type:"text"},
+  {k:"min", req:true,  t:"Время опоздания, полных минут", type:"num"},
+  {k:"freq", req:true, t:"Частота опоздания", type:"opts", o:["впервые","повторно","постоянно"]},
+  {k:"rel", req:true,  t:"Отношения, связывающие встречающихся", type:"opts", o:REL_LATE},
+  {k:"imp", req:true,  t:"Для кого более важен результат встречи", type:"opts", o:["мне","респонденту","одинаково"]},
+  {k:"know", req:true, t:"Известно или нет респонденту о проводимом исследовании заранее", type:"opts", o:YN},
+  {k:"exp", req:true,  t:"Проводил ли респондент во время этой встречи собственный эксперимент по опозданиям", type:"opts", o:["да","нет","неизвестно"]},
 
   {sec:"Предупреждение и извинения"},
-  {k:"warn",     t:"Было ли предупреждение об опоздании", type:"opts", o:YN},
+  {k:"warn", req:true,     t:"Было ли предупреждение об опоздании", type:"opts", o:YN},
   {k:"warnWhen", t:"Когда и в какой форме поступило предупреждение", type:"area", showIf:function(d){return d.warn==="да";}},
-  {k:"apol",     t:"Принесены ли извинения", type:"opts", o:YN},
-  {k:"apolForm", t:"Форма извинений", type:"opts", wide:true, o:["обстоятельный рассказ, оправдывающий опоздание","краткое «извини, но...»","формальное извинение","не извинялся","иное"]},
+  {k:"apol", req:true,     t:"Принесены ли извинения", type:"opts", o:YN},
+  {k:"apolForm", req:true, t:"Форма извинений", type:"opts", wide:true, o:["обстоятельный рассказ, оправдывающий опоздание","краткое «извини, но...»","формальное извинение","не извинялся","иное"]},
 
   {sec:"Причина опоздания"},
-  {k:"reason",  t:"Названная причина опоздания", type:"area"},
-  {k:"rcat",    t:"Категория причины", type:"opts", wide:true, o:["транспорт и дорога","предыдущее дело затянулось","проспал","поздно вышел","недооценил время в пути","забыл о встрече","форс-мажор","иное"]},
+  {k:"reason", req:true,  t:"Названная причина опоздания", type:"area"},
+  {k:"rcat", req:true,    t:"Категория причины", type:"opts", wide:true, o:["транспорт и дорога","предыдущее дело затянулось","проспал","поздно вышел","недооценил время в пути","забыл о встрече","форс-мажор","иное"]},
   {k:"rdet",    t:"Уточнения причины (дополнительные вопросы, объясняющие неизбежность события)", type:"area"},
-  {k:"inev",    t:"Является ли причина опоздания неизбежной", type:"opts", o:YN},
+  {k:"inev", req:true,    t:"Является ли причина опоздания неизбежной", type:"opts", o:YN},
   {k:"prevent", t:"Что должен был сделать респондент для предотвращения опоздания", type:"area"},
 
   {sec:"Служебное"},
-  {k:"when",  t:"Когда заполнена карточка", type:"opts", wide:true, o:["в ожидании начала встречи","после встречи","позже по памяти"]},
+  {k:"when", req:true,  t:"Когда заполнена карточка", type:"opts", wide:true, o:["в ожидании начала встречи","после встречи","позже по памяти"]},
   {k:"notes", t:"Дополнения", type:"area"}
 ];
 
 var OK_FORM = [
   {note:"Заполняется после окончания встречи либо в минуты ожидания ее начала, когда участник уже пришел. Заполнять карточку до его прибытия нельзя: вопрос о мотиве, заданный заранее, сам повышает пунктуальность. На групповой встрече разговор о пунктуальности прекращается до появления опоздавших. После того как вопрос задан, во всех последующих событиях этого респондента поле об осведомленности заполняется значением «да». На себя карточка не заполняется: в таблицу вносится строка со статусом «вовремя»."},
-  {k:"who",  t:"Кто пришел вовремя", type:"opts", o:["я","респондент"]},
-  {k:"name", t:"Игровое имя (или ФИО) участника встречи", type:"text"},
-  {k:"rel",  t:"Отношения, связывающие встречающихся", type:"opts", o:REL_OK},
-  {k:"imp",  t:"Для кого более важен результат встречи", type:"opts", o:["мне","респонденту","одинаково"]},
-  {k:"know", t:"Известно или нет респонденту о проводимом исследовании заранее", type:"opts", o:YN},
-  {k:"exp",  t:"Проводил ли респондент во время этой встречи собственный эксперимент по опозданиям", type:"opts", o:["да","нет","неизвестно"]},
+  {k:"who", req:true,  t:"Кто пришел вовремя", type:"opts", o:["я","респондент"]},
+  {k:"name", req:true, t:"Игровое имя (или ФИО) участника встречи", type:"text"},
+  {k:"rel", req:NOTME,  t:"Отношения, связывающие встречающихся", type:"opts", o:REL_OK},
+  {k:"imp", req:NOTME,  t:"Для кого более важен результат встречи", type:"opts", o:["мне","респонденту","одинаково"]},
+  {k:"know", req:NOTME, t:"Известно или нет респонденту о проводимом исследовании заранее", type:"opts", o:YN},
+  {k:"exp", req:NOTME,  t:"Проводил ли респондент во время этой встречи собственный эксперимент по опозданиям", type:"opts", o:["да","нет","неизвестно"]},
 
   {sec:"Мотив"},
-  {k:"motive", t:"Что двигало респондентом, чтобы соблюсти договоренность прийти вовремя", type:"area"},
-  {k:"mcat",   t:"Категория мотива", type:"opts", wide:true, o:["данное слово (обязательность)","уважение к другому","важность результата встречи","страх последствий","привычка (режим)","иное"]},
+  {k:"motive", req:NOTME, t:"Что двигало респондентом, чтобы соблюсти договоренность прийти вовремя", type:"area"},
+  {k:"mcat", req:NOTME,   t:"Категория мотива", type:"opts", wide:true, o:["данное слово (обязательность)","уважение к другому","важность результата встречи","страх последствий","привычка (режим)","иное"]},
 
   {sec:"Служебное"},
-  {k:"when",  t:"Когда заполнена карточка", type:"opts", wide:true, o:["в ожидании начала встречи","после встречи","позже по памяти"]},
+  {k:"when", req:NOTME,  t:"Когда заполнена карточка", type:"opts", wide:true, o:["в ожидании начала встречи","после встречи","позже по памяти"]},
   {k:"notes", t:"Дополнения", type:"area"}
 ];
 
 var NOSHOW_FORM = [
   {note:"Короткая карточка на участника, который договорился и не пришел вовсе."},
-  {k:"who",  t:"Кто не пришел", type:"opts", o:["я","респондент"]},
-  {k:"name", t:"Игровое имя (или ФИО) участника встречи", type:"text"},
-  {k:"rel",  t:"Отношения, связывающие встречающихся", type:"opts", o:REL_OK},
-  {k:"imp",  t:"Для кого более важен результат встречи", type:"opts", o:["мне","респонденту","одинаково"]},
-  {k:"know", t:"Известно или нет респонденту о проводимом исследовании заранее", type:"opts", o:YN},
+  {k:"who", req:true,  t:"Кто не пришел", type:"opts", o:["я","респондент"]},
+  {k:"name", req:true, t:"Игровое имя (или ФИО) участника встречи", type:"text"},
+  {k:"rel", req:NOTME,  t:"Отношения, связывающие встречающихся", type:"opts", o:REL_OK},
+  {k:"imp", req:NOTME,  t:"Для кого более важен результат встречи", type:"opts", o:["мне","респонденту","одинаково"]},
+  {k:"know", req:NOTME, t:"Известно или нет респонденту о проводимом исследовании заранее", type:"opts", o:YN},
   {sec:"Служебное"},
-  {k:"when",  t:"Когда заполнена карточка", type:"opts", wide:true, o:["в ожидании начала встречи","после встречи","позже по памяти"]},
+  {k:"when", req:NOTME,  t:"Когда заполнена карточка", type:"opts", wide:true, o:["в ожидании начала встречи","после встречи","позже по памяти"]},
   {k:"notes", t:"Дополнения", type:"area"}
 ];
+
+// Обязательность: true - всегда; "after" - после окончания встречи; NOTME - для всех, кроме собственных строк
+function NOTME(d){ return d.who !== "я"; }
+
+function meetingPassed(d){
+  if(!d.date) return false;
+  var t = /^\d{2}:\d{2}$/.test(d.time || "") ? d.time : "23:59";
+  var dt = new Date(d.date + "T" + t + ":59");
+  return !isNaN(dt) && dt <= new Date();
+}
+function meetingUpcoming(d){ return !!d.date && !meetingPassed(d); }
+
+function reqActive(f, data, ctx){
+  if(!f.req) return false;
+  if(f.showIf && !f.showIf(data)) return false;
+  if(f.req === true) return true;
+  if(f.req === "after") return !!(ctx && ctx.after);
+  return f.req(data);
+}
+function missingIn(schema, data, ctx){
+  var n = 0;
+  schema.forEach(function(f){
+    if(f.k && reqActive(f, data, ctx) && (data[f.k] == null || data[f.k] === "")) n++;
+  });
+  return n;
+}
+function meetingMissing(mt){
+  var n = missingIn(MEETING_FORM, mt.data, {after: meetingPassed(mt.data)});
+  mt.cards.forEach(function(c){ n += missingIn(formFor(c.type), c.data, {}); });
+  return n;
+}
 
 function formFor(type){ return type==="late" ? LATE_FORM : (type==="noshow" ? NOSHOW_FORM : OK_FORM); }
 function typeLabel(type){ return type==="late" ? "опоздал" : (type==="noshow" ? "не пришел" : "вовремя"); }
@@ -413,7 +449,7 @@ function docHeader(mt){
 }
 
 /* ============================ ФОРМЫ ============================ */
-function renderForm(schema, data){
+function renderForm(schema, data, ctx){
   var html = "";
   schema.forEach(function(f){
     if(f.sec){ html += '<div class="sect">'+esc(f.sec)+'</div>'; return; }
@@ -421,7 +457,8 @@ function renderForm(schema, data){
     if(f.showIf && !f.showIf(data)) return;
     var v = data[f.k]==null ? "" : data[f.k];
     var id = "f_"+f.k;
-    html += '<div class="field"><label class="q" for="'+id+'">'+esc(f.t)+'</label>';
+    var miss = reqActive(f, data, ctx) && v === "";
+    html += '<div class="field'+(miss?" miss":"")+'"><label class="q" for="'+id+'">'+esc(f.t)+'</label>';
     if(f.type==="opts"){
       html += '<div class="opts" id="'+id+'">';
       f.o.forEach(function(o){
@@ -457,7 +494,11 @@ function bindForm(root, data, rerender){
   // Показ зависимых полей завязан только на кнопки-варианты, им перерисовка и нужна.
   root.querySelectorAll("[data-k]").forEach(function(el){
     if(el.classList.contains("opt")) return;
-    function put(){ data[el.getAttribute("data-k")] = el.value; save(); }
+    function put(){
+      data[el.getAttribute("data-k")] = el.value; save();
+      var fld = el.closest(".field");
+      if(fld && el.value !== "") fld.classList.remove("miss");
+    }
     el.addEventListener("input", put);
     el.addEventListener("change", put);
   });
@@ -484,9 +525,14 @@ function renderHome(app,title,foot,footin){
   } else {
     html += '<div class="sect">Встречи</div><div class="stack">';
     db.meetings.slice().reverse().forEach(function(mt){
-      html += '<div class="item" role="button" tabindex="0" data-id="'+esc(mt.id)+'">'
+      var up = meetingUpcoming(mt.data);
+      var miss = meetingMissing(mt);
+      var tags = '';
+      if(up) tags += ' <span class="futuretag">назначена</span>';
+      if(miss) tags += ' <span class="warntag">заполнить: '+miss+'</span>';
+      html += '<div class="item'+(up?" future":"")+'" role="button" tabindex="0" data-id="'+esc(mt.id)+'">'
             + '<span class="dot'+(filled(mt.data)>1?" ok":"")+'"></span>'
-            + '<span class="t"><b>'+esc(meetingLabel(mt))+'</b><span>'+esc(meetingSub(mt))+'</span></span>'
+            + '<span class="t"><b>'+esc(meetingLabel(mt))+'</b><span>'+esc(meetingSub(mt))+tags+'</span></span>'
             + '<button class="rowdel" data-delm="'+esc(mt.id)+'" title="Удалить встречу" aria-label="Удалить встречу">&times;</button>'
             + '<span class="chev">&rsaquo;</span></div>';
     });
@@ -614,10 +660,13 @@ function renderMeeting(app,title,foot,footin){
     + '</div></div>'
     + '<p class="hint" style="margin:8px 3px 0">Меняется в любой момент, в том числе после заполнения карточек.</p>';
 
-  html += '<div class="sect">Карточка встречи</div>'
+  var mMiss = missingIn(MEETING_FORM, d, {after: meetingPassed(d)});
+  html += '<div class="sect">Карточка встречи'
+    + (meetingUpcoming(d) ? ' <span class="futuretag">назначена</span>' : '') + '</div>'
     + '<div class="item" role="button" tabindex="0" id="openM"><span class="dot'+(started?" ok":"")+'"></span>'
     + '<span class="t"><b>Организационная часть и итоги</b><span>'
     + (filled(d) > 1 ? "заполнено полей: "+filled(d) : "не начата, можно заполнить позже")
+    + (mMiss ? ' · <span class="warntag">заполнить: '+mMiss+'</span>' : '')
     + '</span></span><span class="chev">&rsaquo;</span></div>';
 
   html += '<div class="sect">Карточки участников</div>';
@@ -631,9 +680,11 @@ function renderMeeting(app,title,foot,footin){
       if(c.type==="late") sub = "опоздание" + (c.data.min ? " " + c.data.min + " мин" : "") + (c.data.rcat ? " · "+c.data.rcat : "");
       else if(c.type==="noshow") sub = "не пришел" + (c.data.rel ? " · "+c.data.rel : "");
       else sub = "вовремя" + (c.data.mcat ? " · "+c.data.mcat : "");
+      var cMiss = missingIn(formFor(c.type), c.data, {});
       html += '<div class="item" role="button" tabindex="0" data-cid="'+esc(c.id)+'">'
             + '<span class="pill'+(c.type==="late"?" late":(c.type==="noshow"?" noshow":""))+'">'+typeLabel(c.type)+'</span>'
-            + '<span class="t"><b>'+esc(nm)+'</b><span>'+esc(sub)+'</span></span>'
+            + '<span class="t"><b>'+esc(nm)+'</b><span>'+esc(sub)
+            + (cMiss ? ' · <span class="warntag">заполнить: '+cMiss+'</span>' : '') + '</span></span>'
             + '<button class="rowdel" data-delc="'+esc(c.id)+'" title="Удалить карточку" aria-label="Удалить карточку">&times;</button>'
             + '<span class="chev">&rsaquo;</span></div>';
     });
@@ -711,8 +762,9 @@ function renderMeetingForm(app,title,foot,footin){
   var mt = meetingById(view.id);
   if(!mt) return replace({name:"home"});
   title.innerHTML = 'Карточка встречи<span class="sub">одна на одну встречу</span>';
-  app.innerHTML = '<p class="note">Организационная часть - до начала встречи, остальное - сразу после.</p>'
-    + '<div class="card">' + renderForm(MEETING_FORM, mt.data) + '</div>';
+  app.innerHTML = '<p class="note">Организационная часть - до начала встречи, остальное - сразу после.'
+    + (meetingPassed(mt.data) ? '' : ' Поля итогов пока не подсвечиваются: встреча еще не прошла.') + '</p>'
+    + '<div class="card">' + renderForm(MEETING_FORM, mt.data, {after: meetingPassed(mt.data)}) + '</div>';
   bindForm(app, mt.data, function(){ renderMeetingForm(app,title,foot,footin); });
   foot.classList.remove("hidden");
   footin.innerHTML = '<button class="btn" id="ok">Готово</button>';
@@ -725,7 +777,7 @@ function renderCard(app,title,foot,footin){
   var c = cardById(mt, view.cid);
   if(!c) return goBack();
   title.innerHTML = 'Карточка участника<span class="sub">'+typeLabel(c.type)+' · '+esc(meetingLabel(mt))+'</span>';
-  app.innerHTML = '<div class="card">' + renderForm(formFor(c.type), c.data) + '</div>'
+  app.innerHTML = '<div class="card">' + renderForm(formFor(c.type), c.data, {}) + '</div>'
     + '<button class="btn del" id="delC" style="margin-top:12px">Удалить эту карточку</button>';
   bindForm(app, c.data, function(){ renderCard(app,title,foot,footin); });
   document.getElementById("delC").addEventListener("click", function(){
